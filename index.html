@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Safe Eval & Piper TTS</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+        .controls { margin: 1rem 0; padding: 1rem; background: #f4f4f9; border-radius: 8px; display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+        button { cursor: pointer; padding: 0.5rem 1rem; background: #007bff; color: white; border: none; border-radius: 4px; font-size: 1rem; }
+        button:disabled { background: #ccc; cursor: wait; }
+        .speed-control { display: flex; align-items: center; gap: 0.5rem; }
+        #output { margin-top: 1rem; border: 1px solid #ddd; padding: 1rem; min-height: 100px; border-radius: 4px; }
+        /* Hidden audio element ensuring mobile background play works reliably */
+        audio { display: none; } 
+    </style>
+</head>
+<body>
+
+    <h1>JS Evaluator & Piper TTS</h1>
+
+    <div class="controls">
+        <div class="speed-control">
+            <label for="speed">Speed:</label>
+            <input type="range" id="speed" min="0.5" max="3.0" step="0.1" value="1.0">
+            <span id="speed-val">1.0x</span>
+        </div>
+        <button id="run-btn">Run & Speak</button>
+        <span id="status" style="font-size: 0.8rem; color: #666;"></span>
+    </div>
+
+    <textarea id="code-input" rows="5" style="width: 100%; padding: 0.5rem;" placeholder="Enter text or code to evaluate...">'Hello, this is Piper running in the browser using WebAssembly.'</textarea>
+
+    <div id="output"></div>
+
+    <audio id="tts-audio" playsinline></audio>
+
+    <script type="module">
+        import { initPiper, speak, setPlaybackRate } from './audio.js';
+        import { safeDisplay } from './eval_logic.js';
+
+        const runBtn = document.getElementById('run-btn');
+        const codeInput = document.getElementById('code-input');
+        const outputDiv = document.getElementById('output');
+        const speedInput = document.getElementById('speed');
+        const speedVal = document.getElementById('speed-val');
+        const statusSpan = document.getElementById('status');
+
+        // Initialize Piper on load
+        statusSpan.textContent = 'Initializing TTS...';
+        initPiper((msg) => statusSpan.textContent = msg)
+            .then(() => {
+                statusSpan.textContent = 'Ready';
+                runBtn.disabled = false;
+            })
+            .catch(err => {
+                console.error(err);
+                statusSpan.textContent = 'Error loading TTS';
+            });
+
+        // Speed Control
+        speedInput.addEventListener('input', (e) => {
+            const rate = parseFloat(e.target.value);
+            speedVal.textContent = rate + 'x';
+            setPlaybackRate(rate);
+        });
+
+        // Run Logic
+        runBtn.addEventListener('click', async () => {
+            const text = codeInput.value;
+            
+            // 1. Safe Render
+            safeDisplay(outputDiv, text);
+
+            // 2. Speak
+            if (text.trim()) {
+                statusSpan.textContent = 'Generating Audio...';
+                try {
+                    await speak(text);
+                    statusSpan.textContent = 'Playing...';
+                } catch (e) {
+                    console.error("TTS Error:", e);
+                    statusSpan.textContent = 'TTS Error';
+                }
+            }
+        });
+    </script>
+</body>
+</html>
